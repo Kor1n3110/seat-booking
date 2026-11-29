@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172c30">
+  <title>Последнее место · seat-booking</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/booking.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/events/{{.EventID}}" aria-label="Seat booking — мероприятие"><span class="brand-mark" aria-hidden="true">s</span>seat<span class="wordmark-light">/</span>booking</a>
+    <span class="edition">ЖИВЫЕ ВСТРЕЧИ. НАСТОЯЩИЕ МЕСТА.</span>
+    <span class="demo-label">Демо · вход свободный</span>
+  </header>
+
+  <main id="booking-app" data-event-id="{{.EventID}}">
+    <section class="intro" aria-labelledby="event-title">
+      <div class="eyebrow"><span class="tiny-line"></span> НЕБОЛЬШОЙ ЗАЛ. БОЛЬШИЕ ИДЕИ.</div>
+      <h1 id="event-title">Последнее место<br>на митапе<span class="accent">.</span></h1>
+      <p class="intro-copy">Лучшие разговоры случаются вживую. <br>Выберите кресло — и до встречи.</p>
+    </section>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden>
+      <span id="notice-text"></span>
+      <button id="retry-button" type="button" class="text-button" hidden>Повторить</button>
+    </div>
+
+    <div class="booking-layout">
+      <section class="hall-card" aria-labelledby="hall-title">
+        <div class="card-heading">
+          <div><span class="section-number">01 / ВЫБОР МЕСТА</span><h2 id="hall-title">Встречаемся здесь</h2></div>
+          <span id="availability" class="availability">Загружаем зал</span>
+        </div>
+        <div class="hall">
+          <div class="stage"><span>СЦЕНА</span><span class="stage-line"></span></div>
+          <div id="seat-map" class="seat-map" aria-label="Схема зала" aria-busy="true">
+            <p class="loading-copy">Готовим ваше место…</p>
+          </div>
+          <div class="hall-entry"><span></span>ВХОД<span></span></div>
+        </div>
+        <div class="legend" aria-label="Обозначения на схеме">
+          <span><i class="legend-dot free" aria-hidden="true"></i>Свободно</span>
+          <span><i class="legend-dot yours" aria-hidden="true"></i>Ваше место</span>
+          <span><i class="legend-dot taken" aria-hidden="true"></i>Занято</span>
+        </div>
+        <div class="hall-footer"><span id="connection-status"><i class="live-dot" aria-hidden="true"></i>Подключаемся</span><button id="refresh-button" class="text-button" type="button">Обновить схему <span aria-hidden="true">↻</span></button></div>
+      </section>
+
+      <aside class="reservation-panel" aria-labelledby="reservation-title">
+        <span class="section-number">02 / ВАШ ВЕЧЕР</span>
+        <div id="empty-panel">
+          <span class="ticket-icon" aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span>
+          <h2 id="reservation-title">Место для<br>новых идей.</h2>
+          <p>Выберите свободное кресло на схеме. Мы придержим его, пока вы подтверждаете участие.</p>
+          <div class="panel-divider"></div>
+          <div class="detail-row"><span>Стоимость</span><strong>Бесплатно</strong></div>
+          <div class="detail-row"><span>Формат</span><strong>Живая встреча</strong></div>
+          <p class="small-note">После подтверждения здесь появится ваш билет.</p>
+        </div>
+
+        <div id="hold-panel" hidden>
+          <div class="panel-state"><i aria-hidden="true"></i>МЕСТО ЗА ВАМИ</div>
+          <h2>Увидимся<br>на митапе?</h2>
+          <p>Подтвердите участие, пока действует бронь.</p>
+          <div class="reservation-summary"><div><span>Ваше кресло</span><strong id="hold-seat">—</strong></div><div><span>Осталось</span><strong id="countdown" role="timer" aria-label="Оставшееся время брони">—:—</strong></div></div>
+          <button id="confirm-button" class="primary-button" type="button">Подтвердить <span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span></button>
+          <p class="small-note">Не успеете — место снова станет свободным. Оплата не нужна.</p>
+        </div>
+
+        <div id="ticket-panel" hidden>
+          <div class="panel-state"><span class="check-mark" aria-hidden="true">✓</span>ВЫ В СПИСКЕ ГОСТЕЙ</div>
+          <h2>До встречи<br>в зале.</h2>
+          <p>Ваше место закреплено. Билет сохранится и после обновления страницы.</p>
+          <div class="issued-ticket">
+            <div class="ticket-top"><span>ВХОДНОЙ БИЛЕТ</span><span aria-hidden="true"><svg class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span></div>
+            <div class="ticket-seat"><span>Кресло</span><strong id="ticket-seat">—</strong></div>
+            <div class="barcode" aria-hidden="true"></div>
+            <span class="ticket-id-label">Номер билета</span>
+            <code id="ticket-id"></code>
+          </div>
+          <p class="small-note">Вход свободный · Один билет, одно кресло.</p>
+        </div>
+      </aside>
+    </div>
+
+    <section class="how-it-works" aria-label="Как забронировать место">
+      <p><span>1</span>Выберите кресло</p><span class="step-line" aria-hidden="true"></span><p><span>2</span>Подтвердите бронь</p><span class="step-line" aria-hidden="true"></span><p><span>3</span>Сохраните билет</p>
+    </section>
+    <noscript><p class="notice">Для выбора места включите JavaScript в браузере.</p></noscript>
+  </main>
+
+  <footer class="site-footer"><span>seat/booking <span class="footer-dot">·</span> Небольшой зал, честная бронь.</span><span>Сделано для встреч.</span></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+Pager usage is off.
+BEGIN
+CREATE SCHEMA
+SET
+SET
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+INSERT 0 100
+INSERT 0 10000
+INSERT 0 10000
+INSERT 0 100000
+INSERT 0 8000
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+                                         version
+------------------------------------------------------------------------------------------
+ PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+(1 row)
+
+   relation    |  rows
+---------------+--------
+ events        |    100
+ event_seats   |  10000
+ demo_sessions |  10000
+ holds         | 108000
+(4 rows)
+
+  status   |  rows
+-----------+--------
+ confirmed |   5000
+ expired   | 100000
+ held      |   3000
+(3 rows)
+
+    relname    |    heap    | indexes |  total
+---------------+------------+---------+---------
+ demo_sessions | 440 kB     | 392 kB  | 856 kB
+ event_seats   | 512 kB     | 568 kB  | 1112 kB
+ events        | 8192 bytes | 16 kB   | 32 kB
+ holds         | 12 MB      | 12 MB   | 24 MB
+(4 rows)
+
+PREPARE
+                                                                                  QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=599.54..599.79 rows=100 width=188) (actual time=0.282..0.287 rows=100 loops=1)
+   Sort Key: s.row_label, s.seat_no
+   Sort Method: quicksort  Memory: 34kB
+   Buffers: shared hit=285
+   CTE moment
+     ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=1)
+   ->  Nested Loop Left Join  (cost=5.34..596.20 rows=100 width=188) (actual time=0.087..0.232 rows=100 loops=1)
+         Join Filter: ((h.status = 'confirmed'::text) OR (h.expires_at > moment.server_time))
+         Rows Removed by Join Filter: 10
+         Buffers: shared hit=285
+         ->  Nested Loop  (cost=5.06..77.20 rows=100 width=51) (actual time=0.070..0.098 rows=100 loops=1)
+               Buffers: shared hit=5
+               ->  CTE Scan on moment  (cost=0.00..0.02 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=1)
+               ->  Nested Loop Left Join  (cost=5.06..76.18 rows=100 width=43) (actual time=0.067..0.085 rows=100 loops=1)
+                     Buffers: shared hit=5
+                     ->  Seq Scan on events e  (cost=0.00..2.25 rows=1 width=29) (actual time=0.007..0.009 rows=1 loops=1)
+                           Filter: (id = '42'::bigint)
+                           Rows Removed by Filter: 99
+                           Buffers: shared hit=1
+                     ->  Bitmap Heap Scan on event_seats s  (cost=5.06..72.93 rows=100 width=22) (actual time=0.057..0.063 rows=100 loops=1)
+                           Recheck Cond: (event_id = '42'::bigint)
+                           Heap Blocks: exact=1
+                           Buffers: shared hit=4
+                           ->  Bitmap Index Scan on event_seats_event_id_row_label_seat_no_key  (cost=0.00..5.04 rows=100 width=0) (actual time=0.049..0.049 rows=100 loops=1)
+                                 Index Cond: (event_id = '42'::bigint)
+                                 Buffers: shared hit=3
+         ->  Index Scan using holds_one_active_per_seat on holds h  (cost=0.28..5.14 rows=1 width=72) (actual time=0.001..0.001 rows=1 loops=100)
+               Index Cond: (seat_id = s.id)
+               Buffers: shared hit=280
+ Planning:
+   Buffers: shared hit=81
+ Planning Time: 0.798 ms
+ Execution Time: 0.366 ms
+(33 rows)
+
+ confirmed | held | available
+-----------+------+-----------
+        50 |   20 |        30
+(1 row)
+
+DEALLOCATE
+ROLLBACK

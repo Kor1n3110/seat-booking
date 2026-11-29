@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+/bin/
+/tmp/
+*.test
+coverage.out
+coverage.html
+cookies.txt
+/server
+node_modules/
+.DS_Store

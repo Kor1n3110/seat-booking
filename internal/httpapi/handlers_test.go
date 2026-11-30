@@ -61,6 +61,7 @@ func TestCreateRejectsMalformedRequestsBeforeStore(t *testing.T) {
 		{"trailing JSON", `{"seat_id":101}{}`, testKey, testSession, 400, "invalid_request"},
 		{"missing key", `{"seat_id":101}`, "", testSession, 400, "invalid_request"},
 		{"bad key", `{"seat_id":101}`, "not-a-uuid", testSession, 400, "invalid_request"},
+		{"UUID with extra separators", `{"seat_id":101}`, "32179099-e72b-4388-a855-be9ecb03cf--", testSession, 400, "invalid_request"},
 		{"missing session", `{"seat_id":101}`, testKey, "", 401, "session_required"},
 		{"bad session", `{"seat_id":101}`, testKey, "not-a-session", 401, "session_required"},
 		{"zero ID", `{"seat_id":0}`, testKey, testSession, 400, "invalid_request"},

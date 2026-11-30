@@ -21,14 +21,23 @@
   let online = false;
   let selectedHold = null;
   let pending = readPending();
+  let pendingConfirmation = null;
   let retryAction = null;
   let readVersion = 0;
   let refreshing = false;
   let refreshAgain = false;
-  let clock = { server: Date.now(), received: performance.now() };
+  let clock = { server: Date.now(), received: performance.now(), started: -Infinity };
   let expiredNoticeFor = null;
   let currentHold = null;
   let lastRefresh = 0;
+
+  class APIError extends Error {
+    constructor(code, status) {
+      super(code);
+      this.code = code;
+      this.status = status;
+    }
+  }
 
   function readPending() {
     try {
@@ -63,21 +72,21 @@
       const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...options, signal: controller.signal });
       const data = response.status === 204 ? null : await response.json();
       if (!response.ok) {
-        const error = new Error(data?.error?.code || 'temporarily_unavailable');
-        error.code = data?.error?.code || 'temporarily_unavailable';
-        error.status = response.status;
-        throw error;
+        throw new APIError(data?.error?.code || 'temporarily_unavailable', response.status);
       }
-      if (data?.server_time) {
+      if (data?.server_time && started >= clock.started) {
         // Anchor to the server's clock, not the spectator's wall clock. Half the
         // round trip approximates transit time; the server decides the deadline.
         const received = performance.now();
-        clock = { server: Date.parse(data.server_time) + (received - started) / 2, received };
+        clock = { server: Date.parse(data.server_time) + (received - started) / 2, received, started };
       }
       return data;
     } catch (error) {
-      if (!error.code) error.code = 'network_error';
-      throw error;
+      // AbortError is a DOMException with a numeric, read-only .code (20).
+      // Treat every transport/decoding failure as uncertain, including timeout,
+      // rather than dropping an idempotency key after a possibly committed POST.
+      if (error instanceof APIError) throw error;
+      throw new APIError('network_error');
     } finally {
       clearTimeout(timeout);
     }
@@ -98,6 +107,16 @@
   function report(error, retry) {
     const recoverable = error.code === 'network_error' || error.code === 'temporarily_unavailable';
     notify(messages[error.code] || 'Не удалось выполнить запрос. Попробуйте ещё раз.', recoverable ? retry : null);
+  }
+
+  function showExpiryNotice() {
+    // An uncertain POST may already have committed. Expiry must not hide the
+    // only retry control and leave a saved create intent blocking all seats.
+    if (pendingConfirmation) {
+      const holdID = pendingConfirmation.holdID;
+      notify('Срок брони прошёл, но ответ на подтверждение не получен. Проверьте билет повтором.',
+        () => confirmHold(holdID));
+    } else notify(messages.hold_expired, pending ? submitPending : null);
   }
 
   function setConnection(value) {
@@ -212,7 +231,7 @@
     $('confirm-button').disabled = busy || Boolean(pending) || remaining <= 0;
     if (remaining <= 0 && expiredNoticeFor !== currentHold.hold_id && !busy) {
       expiredNoticeFor = currentHold.hold_id;
-      notify(messages.hold_expired);
+      showExpiryNotice();
       // Availability comes from this fresh snapshot, never from a client-only
       // change to a seat's status.
       void refresh();
@@ -235,6 +254,10 @@
       loaded = true;
       lastRefresh = performance.now();
       setConnection(true);
+      if (pendingConfirmation && seats.some((s) => s.mine && s.status === 'confirmed' && s.seat_id === pendingConfirmation.seatID)) {
+        pendingConfirmation = null;
+        notify('Готово! Ваш билет оформлен.', null, true);
+      }
       if (event.title) {
         document.title = `${event.title} · seat-booking`;
         $('hall-title').textContent = event.title;
@@ -242,7 +265,7 @@
       const previousStillOwned = previousHold && seats.some((s) => s.mine && s.seat_id === previousHold.seat_id);
       if (previousHold && !previousStillOwned && Date.parse(previousHold.expires_at) <= serverNow()) {
         expiredNoticeFor = previousHold.hold_id;
-        notify(messages.hold_expired);
+        showExpiryNotice();
       }
       render();
     } catch (error) {
@@ -262,6 +285,7 @@
 
   async function createChoice(seatID) {
     if (busy || pending) return;
+    pendingConfirmation = null;
     savePending({ key: operationKey(), seatID });
     await submitPending();
   }
@@ -309,11 +333,13 @@
   async function confirmHold(holdID) {
     if (busy || !holdID) return;
     busy = true;
+    pendingConfirmation = { holdID, seatID: seats.find((s) => s.hold_id === holdID)?.seat_id };
     ++readVersion;
     notify('Оформляем билет…');
     render();
     try {
       const ticket = await api(`/api/holds/${holdID}/confirm`, { method: 'POST' });
+      pendingConfirmation = null;
       const seat = seats.find((s) => s.seat_id === ticket.seat_id);
       if (seat) {
         Object.assign(seat, { status: 'confirmed', mine: true, ticket_id: ticket.ticket_id });
@@ -324,6 +350,7 @@
       notify('Готово! Ваш билет оформлен.', null, true);
       setConnection(true);
     } catch (error) {
+      if (error.code !== 'network_error' && error.code !== 'temporarily_unavailable') pendingConfirmation = null;
       report(error, () => confirmHold(holdID));
       if (error.code === 'network_error' || error.code === 'temporarily_unavailable') setConnection(false);
     } finally {
@@ -337,7 +364,13 @@
     if (busy) return;
     busy = true;
     try {
-      await api('/api/demo/session', { method: 'POST' });
+      // Two fresh tabs can otherwise both POST without a cookie, create two
+      // spectators and overwrite each other's Set-Cookie. The origin-wide
+      // lock makes the next tab send the cookie established by the first one.
+      // Web Locks is available in modern browsers on localhost and HTTPS.
+      const initialize = () => api('/api/demo/session', { method: 'POST' });
+      if (navigator.locks) await navigator.locks.request('seat-booking:demo-session', initialize);
+      else await initialize();
       notify('');
     } catch (error) {
       setConnection(false);

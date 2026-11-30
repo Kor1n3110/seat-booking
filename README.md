@@ -99,7 +99,16 @@ go test -race -count=1 -run '^TestConcurrentHoldSingleWinner$' ./internal/httpap
 docker compose -f compose.test.yaml down
 ```
 
-CI запускает `gofmt`, `go vet`, `go test -race -count=1 ./...` с PostgreSQL и сборку сервера.
+CI проверяет форматирование, запускает `go vet` и `go test -race -count=1 ./...` с PostgreSQL, собирает сервер и проверяет в браузере повторы запросов и общую сессию вкладок.
+
+Для проверки поведения браузера при потере ответа понадобится Chromium с Playwright (установка описана выше). На свежем демозале с `HOLD_TTL=20s` следующий сценарий открывает одновременно две вкладки одного профиля, задерживает ответы API и проверяет восстановление исходной брони и билета:
+
+```sh
+APP_PORT=8087 HOLD_TTL=20s docker compose -p seat-booking-browser-test up -d --build --wait
+DEMO_URL=http://localhost:8087 node scripts/browser-regression.cjs
+```
+
+Сценарий выдаёт билет на A1. Для повторного прогона выберите новое имя Compose-проекта и свободный порт.
 
 Для запуска Go без контейнера приложения создайте отдельную базу и задайте подключение:
 

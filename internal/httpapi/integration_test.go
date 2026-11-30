@@ -221,7 +221,7 @@ func confirmHold(t *testing.T, f *fixture, client *http.Client, holdID string) t
 	expectStatus(t, r, http.StatusOK, "")
 	var ticket ticketJSON
 	decode(t, r, &ticket)
-	if ticket.HoldID != holdID || !booking.ValidUUID(ticket.TicketID) {
+	if ticket.HoldID != strings.ToLower(holdID) || !booking.ValidUUID(ticket.TicketID) {
 		t.Fatalf("invalid ticket response: %s", r.body)
 	}
 	return ticket
@@ -309,7 +309,7 @@ func TestHoldRestorePrivacyAndTicketAcrossRestart(t *testing.T) {
 	first := confirmHold(t, f, owner, h.ID)
 	expire(t, f, h.ID)
 	f.restart()
-	second := confirmHold(t, f, owner, h.ID)
+	second := confirmHold(t, f, owner, strings.ToUpper(h.ID))
 	if first != second {
 		t.Fatalf("repeat confirmation changed ticket: %+v vs %+v", first, second)
 	}

@@ -84,8 +84,8 @@ func ValidUUID(s string) bool {
 	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
 		return false
 	}
-	_, err := hex.DecodeString(strings.ReplaceAll(s, "-", ""))
-	return err == nil
+	bytes, err := hex.DecodeString(strings.ReplaceAll(s, "-", ""))
+	return err == nil && len(bytes) == 16
 }
 
 // NewUUID creates a cryptographically random RFC 4122 version 4 identifier.

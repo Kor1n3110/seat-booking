@@ -28,8 +28,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://booking_test:booking_test@localhost:5432/seat_booking_test?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.25.x'
           cache: true
@@ -41,3 +41,17 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Build server
         run: go build ./cmd/server
+      - name: Browser retries and shared sessions
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          HOLD_TTL: 20s
+          ADDR: 127.0.0.1:8090
+          DEMO_URL: http://127.0.0.1:8090
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/booking-browser" --no-save --no-package-lock playwright@1.62.1
+          ./server &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-delay 1 --retry-connrefused --fail --silent "$DEMO_URL/healthz"
+          NODE_PATH="$RUNNER_TEMP/booking-browser/node_modules" node scripts/browser-regression.cjs

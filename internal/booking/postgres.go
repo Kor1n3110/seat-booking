@@ -224,7 +224,7 @@ func (s *Store) Confirm(ctx context.Context, sessionID, holdID string) (Ticket, 
 	}
 	// Resolve only the immutable seat ID. State is re-read after locking the seat.
 	var seatID int64
-	err = tx.QueryRow(ctx, "SELECT seat_id FROM holds WHERE id=$1 AND session_id=$2", holdID, sessionID).Scan(&seatID)
+	err = tx.QueryRow(ctx, "SELECT id::text, seat_id FROM holds WHERE id=$1 AND session_id=$2", holdID, sessionID).Scan(&holdID, &seatID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Ticket{}, ErrNotFound
 	}
